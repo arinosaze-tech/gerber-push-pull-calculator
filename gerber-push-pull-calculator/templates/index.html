@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poutre Gerber — Calculateur Travée Suspendue &amp; Console Push-Pull</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Calcul de structure — Génie civil EC2</p>
+        <h1>Poutre Gerber — Travée Suspendue<br>sur Console Push-Pull</h1>
+        <p class="subtitle">
+          Prédimensionnement simplifié d'une poutre Gerber en béton précontraint.
+          La charge surfacique est convertie en charge linéaire de calcul (1,35 G + 1,5 Q).
+          Les forces Push-Pull de la console sont équilibrées par deux appuis ponctuels transmettant les efforts à la structure porteuse inférieure.
+        </p>
+      </div>
+      <div class="system-name">
+        <span>Système structurel</span>
+        <strong>Poutre Gerber précontrainte<br>avec console Push-Pull</strong>
+        <span class="system-tag">Portées 15 – 45 m · EC2</span>
+      </div>
+    </header>
+
+    <!-- ── Info band ─────────────────────────────────────────────────── -->
+    <section class="info-band">
+      <div class="info-band-intro">
+        <p class="info-band-title">Qu'est-ce que la poutre Gerber ?</p>
+        <p class="info-band-body">
+          Inventée par l'ingénieur allemand <strong>Heinrich Gerber (1832–1912)</strong>, la poutre Gerber est une poutre continue à rotules (articulations) placées aux points d'inflexion, ce qui la rend isostatique tout en bénéficiant de la continuité. En combinant une <strong>travée suspendue simplement appuyée</strong> et une <strong>console Push-Pull</strong>, on réduit le moment maximal en travée et on supprime tout appui intermédiaire sous la console — idéal pour dégager un grand espace libre au sol ou en façade.
+        </p>
+      </div>
+      <div class="info-band-uses">
+        <p class="info-band-uses-title">Applications typiques</p>
+        <ul class="use-list">
+          <li class="use-item">
+            <span class="use-icon">🏊</span>
+            <span class="use-label">Piscines couvertes</span>
+            <span class="use-desc">Portée libre 25–45 m sans colonnes dans le bassin</span>
+          </li>
+          <li class="use-item">
+            <span class="use-icon">🏟</span>
+            <span class="use-label">Salles omnisports</span>
+            <span class="use-desc">Terrain de football en salle, basketball, handball (20×40 m)</span>
+          </li>
+          <li class="use-item">
+            <span class="use-icon">🏗</span>
+            <span class="use-label">Halls industriels</span>
+            <span class="use-desc">Entrepôts, usines, ateliers de grande portée</span>
+          </li>
+          <li class="use-item">
+            <span class="use-icon">🅿</span>
+            <span class="use-label">Parkings en silo</span>
+            <span class="use-desc">Dalles de grandes portées répétitives sans voiles</span>
+          </li>
+          <li class="use-item">
+            <span class="use-icon">✈</span>
+            <span class="use-label">Aéroports &amp; gares</span>
+            <span class="use-desc">Halls de voyageurs, toitures-couverts en porte-à-faux</span>
+          </li>
+          <li class="use-item">
+            <span class="use-icon">🏟</span>
+            <span class="use-label">Tribunes de stades</span>
+            <span class="use-desc">Console porte-à-faux Push-Pull sous gradins</span>
+          </li>
+        </ul>
+      </div>
+      <div class="info-band-specs">
+        <p class="info-band-uses-title">Portées et normes</p>
+        <dl class="spec-dl">
+          <div><dt>Portée travée</dt><dd>15 – 45 m</dd></div>
+          <div><dt>Portée console</dt><dd>3 – 8 m</dd></div>
+          <div><dt>Plancher</dt><dd>CLT ou dalle béton</dd></div>
+          <div><dt>Béton</dt><dd>C30/37 à C50/60</dd></div>
+          <div><dt>Combinaison ULS</dt><dd>1,35 G + 1,5 Q</dd></div>
+          <div><dt>Norme</dt><dd>EN 1992-1-1 (EC2)</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    {% if errors %}
+      <section class="alerts" aria-live="polite">
+        {% for error in errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    <section class="workspace">
+      <form class="panel input-panel" method="post" id="calculator-form">
+        <div class="panel-head">
+          <h2>Données de calcul</h2>
+          <button type="button" class="icon-button" id="reset-button" title="Réinitialiser">↺</button>
+        </div>
+
+        <fieldset>
+          <legend>Géométrie</legend>
+          <label>
+            <span>Travée suspendue L_span <small>m</small></span>
+            <input type="number" step="0.01" min="0.01" name="l_span" value="{{ inputs.l_span }}">
+          </label>
+          <label>
+            <span>Console porteuse L_console <small>m</small></span>
+            <input type="number" step="0.01" min="0.01" name="l_cantilever" value="{{ inputs.l_cantilever }}">
+          </label>
+          <label>
+            <span>Longueur totale <small>m</small></span>
+            <input type="number" step="0.01" value="{{ '%.2f'|format(result.l_total) }}" readonly id="l-total">
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Charges surfaciques</legend>
+          <label>
+            <span>Entraxe entre poutres <small>m</small></span>
+            <input type="number" step="0.01" min="0.01" name="beam_spacing" value="{{ inputs.beam_spacing }}">
+          </label>
+          <label>
+            <span>Charge permanente Gk <small>kN/m²</small></span>
+            <input type="number" step="0.01" min="0" name="g_area" value="{{ inputs.g_area }}">
+          </label>
+          <label>
+            <span>Charge variable Qk <small>kN/m²</small></span>
+            <input type="number" step="0.01" min="0" name="q_area" value="{{ inputs.q_area }}">
+          </label>
+          <p class="model-note">La charge linéaire de calcul est calculée automatiquement avec : qEd = 1.35 × Gk,lin + 1.5 × Qk,lin.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Section de poutre</legend>
+          <label>
+            <span>Largeur b <small>m</small></span>
+            <input type="number" step="0.01" min="0.01" name="beam_b" value="{{ inputs.beam_b }}">
+          </label>
+          <label>
+            <span>Hauteur h <small>m</small></span>
+            <input type="number" step="0.01" min="0.01" name="beam_h" value="{{ inputs.beam_h }}">
+          </label>
+          <div class="derived">
+            Poids propre : <strong>{{ '%.2f'|format(result.self_weight) }} kN/m</strong>, ajouté au permanent avec facteur 1.35
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Plancher entre poutres</legend>
+          <label>
+            <span>Type de plancher</span>
+            <select name="floor_type">
+              <option value="clt" {% if inputs.floor_type == 'clt' %}selected{% endif %}>CLT</option>
+              <option value="concrete" {% if inputs.floor_type == 'concrete' %}selected{% endif %}>Dalle béton armé</option>
+            </select>
+          </label>
+          <label>
+            <span>Épaisseur utilisée <small>mm</small></span>
+            <input type="number" step="1" min="1" name="clt_thickness_mm" value="{{ inputs.clt_thickness_mm }}">
+          </label>
+          <label>
+            <span>Poids volumique CLT <small>kN/m³</small></span>
+            <input type="number" step="0.01" min="0.01" name="clt_unit_weight" value="{{ inputs.clt_unit_weight }}">
+          </label>
+          <p class="model-note">Le poids volumique béton est pris automatiquement à 25 kN/m³. Les suggestions sont indicatives.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Console porteuse</legend>
+          <p class="model-note">La charge de calcul qEd agit sur toute la poutre, travée et console. Il n’y a pas de force ponctuelle R_B dans ce modèle graphique.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Vrais appuis Push-Pull</legend>
+          <label>
+            <span>Distance entre les appuis Push-Pull <small>m</small></span>
+            <input type="number" step="0.01" min="0.01" name="d_push_pull" value="{{ inputs.d_push_pull }}">
+          </label>
+          <div class="derived">
+            Position auto : <strong>Pull au point C</strong>, Push à <strong>{{ '%.2f'|format(result.x_push) }} m</strong> depuis B
+          </div>
+        </fieldset>
+
+        <fieldset class="checks">
+          <legend>Affichage</legend>
+          <label>
+            <input type="checkbox" name="show_structure" {% if inputs.show_structure %}checked{% endif %}>
+            <span>Diagramme structurel</span>
+          </label>
+          <label>
+            <input type="checkbox" name="show_moment" {% if inputs.show_moment %}checked{% endif %}>
+            <span>Diagramme de moment</span>
+          </label>
+          <label>
+            <input type="checkbox" name="show_check" {% if inputs.show_check %}checked{% endif %}>
+            <span>Vérification d’équilibre</span>
+          </label>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="submit" class="primary">Calculer</button>
+          <button type="button" id="json-export">Exporter JSON</button>
+          <button type="button" id="pdf-export">Exporter PDF</button>
+        </div>
+      </form>
+
+      <section class="results-grid">
+        <article class="result-card accent-blue">
+          <span>Moment positif maximal</span>
+          <strong>{{ '%.2f'|format(result.m_pos_max) }}</strong>
+          <small>kNm à x = {{ '%.2f'|format(result.x_m_pos) }} m</small>
+        </article>
+        <article class="result-card accent-violet">
+          <span>Moment négatif console</span>
+          <strong>{{ '%.2f'|format(result.m_console) }}</strong>
+          <small>kNm sous charge linéaire sur console</small>
+        </article>
+        <article class="result-card accent-green">
+          <span>Charge linéaire de calcul qEd</span>
+          <strong>{{ '%.2f'|format(result.q_design) }}</strong>
+          <small>kN/m = 1.35G + 1.5Q</small>
+        </article>
+        <article class="result-card accent-orange">
+          <span>Réaction Push / Pull</span>
+          <strong>{{ '%.2f'|format(result.r_push) }} / {{ '%.2f'|format(result.r_pull) }}</strong>
+          <small>kN, Pull en {{ result.pull_status }}</small>
+        </article>
+
+        <article class="panel table-panel">
+          <h2>Charges de calcul</h2>
+          <dl>
+            <div><dt>Gk surfacique × entraxe</dt><dd>{{ '%.2f'|format(result.g_line_area) }} kN/m</dd></div>
+            <div><dt>Poids propre poutre</dt><dd>{{ '%.2f'|format(result.self_weight) }} kN/m</dd></div>
+            <div><dt>Poids propre plancher</dt><dd>{{ '%.2f'|format(clt.self_weight_line) }} kN/m</dd></div>
+            <div><dt>Gk linéaire total</dt><dd>{{ '%.2f'|format(result.g_line_total) }} kN/m</dd></div>
+            <div><dt>Qk linéaire variable</dt><dd>{{ '%.2f'|format(result.q_line_variable) }} kN/m</dd></div>
+            <div><dt>qEd = 1.35G + 1.5Q</dt><dd>{{ '%.2f'|format(result.q_design) }} kN/m</dd></div>
+          </dl>
+        </article>
+
+        <article class="panel table-panel">
+          <h2>Travée, console et Push-Pull</h2>
+          <dl>
+            <div><dt>Charge totale W</dt><dd>{{ '%.2f'|format(result.w_total) }} kN</dd></div>
+            <div><dt>Moment positif travée</dt><dd>{{ '%.2f'|format(result.m_pos_max) }} kNm</dd></div>
+            <div><dt>Charge répartie sur console</dt><dd>{{ '%.2f'|format(result.w_cantilever) }} kN</dd></div>
+            <div><dt>Moment négatif console</dt><dd>{{ '%.2f'|format(result.m_console) }} kNm</dd></div>
+            <div><dt>Distance Push-Pull</dt><dd>{{ '%.2f'|format(result.d_push_pull) }} m</dd></div>
+            <div><dt>Position Push / Pull</dt><dd>{{ '%.2f'|format(result.x_push) }} / C</dd></div>
+            <div><dt>Réaction Push</dt><dd>{{ '%.2f'|format(result.r_push) }} kN</dd></div>
+            <div><dt>Réaction Pull</dt><dd>{{ '%.2f'|format(result.r_pull) }} kN</dd></div>
+            <div><dt>Statut Pull</dt><dd>{{ result.pull_status }}</dd></div>
+            <div><dt>Moment équilibrant</dt><dd>{{ '%.2f'|format(result.m_push_pull) }} kNm</dd></div>
+            <div><dt>Écart moment</dt><dd>{{ '%.4f'|format(result.moment_gap) }} kNm</dd></div>
+            <div><dt>Écart vertical</dt><dd>{{ '%.4f'|format(result.vertical_gap) }} kN</dd></div>
+          </dl>
+        </article>
+
+        <article class="panel clt-panel">
+          <div>
+            <p class="eyebrow">Pré-dimensionnement indicatif</p>
+            <h2>{{ clt.floor_label }} entre poutres principales</h2>
+          </div>
+          <dl>
+            <div><dt>Entraxe poutres principales</dt><dd>{{ '%.2f'|format(inputs.beam_spacing) }} m</dd></div>
+            <div><dt>Épaisseur recommandée</dt><dd>{{ '%.0f'|format(clt.recommended_thickness_mm) }} mm</dd></div>
+            <div><dt>Règle de pouce</dt><dd>{{ clt.recommended_source }}</dd></div>
+            <div><dt>Épaisseur utilisée</dt><dd>{{ '%.0f'|format(inputs.clt_thickness_mm) }} mm</dd></div>
+            <div><dt>Poids volumique utilisé</dt><dd>{{ '%.2f'|format(clt.unit_weight) }} kN/m³</dd></div>
+            <div><dt>Poids propre surfacique</dt><dd>{{ '%.2f'|format(clt.self_weight_area) }} kN/m²</dd></div>
+            <div><dt>Poids propre linéaire par poutre</dt><dd>{{ '%.2f'|format(clt.self_weight_line) }} kN/m</dd></div>
+            <div><dt>Valeur ULS 1.35 × poids propre</dt><dd>{{ '%.2f'|format(clt.design_line_uls) }} kN/m</dd></div>
+            <div><dt>Poids propre avec épaisseur recommandée</dt><dd>{{ '%.2f'|format(clt.recommended_self_weight_area) }} kN/m²</dd></div>
+          </dl>
+        </article>
+
+        <article class="panel ps-predim-panel">
+          <div>
+            <p class="eyebrow">Prédimensionnement indicatif</p>
+            <h2>Poutre précontrainte</h2>
+            <p class="model-note">Section rectangulaire simplement appuyée — EC2 simplifié. Valeurs pré-remplies depuis le calcul Gerber.</p>
+            <form id="ps-predim-form">
+              <label>
+                <span>Travée L <small>m</small></span>
+                <input type="number" step="0.01" min="0.01" id="ps-l" value="{{ inputs.l_span }}">
+              </label>
+              <label>
+                <span>Charge w<sub>Ed</sub> <small>kN/m</small></span>
+                <input type="number" step="0.1" min="0.1" id="ps-wed" value="{{ '%.2f'|format(result.q_design) }}">
+              </label>
+              <label>
+                <span>f<sub>ck</sub> béton <small>MPa</small></span>
+                <input type="number" step="5" min="25" max="90" id="ps-fck" value="40">
+              </label>
+              <button type="submit">Calculer</button>
+            </form>
+          </div>
+          <div>
+            <dl id="ps-predim-results" hidden></dl>
+            <p id="ps-placeholder" class="model-note" style="margin-top:16px">Entrez les paramètres et cliquez sur Calculer.</p>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <section class="panel concept-panel">
+      <div class="panel-head">
+        <div>
+          <h2>Vue 3D du système de plancher</h2>
+          <p class="model-note">Visualisation conceptuelle : poutres principales précontraintes, plancher CLT / dalle, jonction B et appuis Push-Pull sous console.</p>
+        </div>
+      </div>
+      <figure class="concept-figure">
+        <img src="{{ url_for('static', filename='img/floor-system-3d.png') }}" alt="Vue 3D technique du système de plancher avec poutres principales, console et appuis Push-Pull">
+      </figure>
+    </section>
+
+    <section class="panel diagram-panel" data-show-structure="{{ 'true' if inputs.show_structure else 'false' }}" data-show-moment="{{ 'true' if inputs.show_moment else 'false' }}">
+      <div class="panel-head">
+        <h2>Diagramme structurel</h2>
+        <span class="status {{ 'ok' if result.equilibrium_ok else 'warn' }}">{{ 'Équilibre vérifié' if result.equilibrium_ok else 'Vérifier les données' }}</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg id="beam-diagram" viewBox="0 0 1100 700" role="img" aria-label="Schéma de la poutre Gerber avec travée suspendue et console Push-Pull">
+          <defs>
+            <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#c24135"></path>
+            </marker>
+            <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#15803d"></path>
+            </marker>
+            <marker id="arrow-orange" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#c05621"></path>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+    </section>
+
+    {% if inputs.show_check %}
+      <section class="panel check-panel">
+        <h2>Vérification d’équilibre</h2>
+        <p>
+          Le moment de console sous charge linéaire vaut <strong>{{ '%.2f'|format(result.m_console) }} kNm</strong>.
+          Le couple Push-Pull fournit <strong>{{ '%.2f'|format(result.m_push_pull) }} kNm</strong>.
+          Écart moment : <strong>{{ '%.4f'|format(result.moment_gap) }} kNm</strong>.
+          Écart vertical : <strong>{{ '%.4f'|format(result.vertical_gap) }} kN</strong>.
+        </p>
+      </section>
+    {% endif %}
+
+    <script id="calc-data" type="application/json">{{ payload_json|safe }}</script>
+  </main>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
